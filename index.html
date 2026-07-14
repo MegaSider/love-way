@@ -316,40 +316,34 @@
   // 3. В Правилах (Rules) поставьте: {"rules": {".read": true, ".write": true}}
   // 4. Project settings -> шестерёнка -> General -> "Your apps" -> </> Web -> зарегистрируйте
   // 5. Скопируйте объект firebaseConfig и вставьте его СЮДА вместо примера ниже
-  const firebaseConfig =
-import { initializeApp } from firebaseapp;
-import { getAnalytics } from firebaseanalytics;
- TODO Add SDKs for Firebase products that you want to use
- httpsfirebase.google.comdocswebsetup#available-libraries
 
- Your web app's Firebase configuration
- For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
-  apiKey AIzaSyBRm5MxskMdkFNXAlwdgPP_gDfbEcFP4SM,
-  authDomain love-way-c8524.firebaseapp.com,
-  databaseURL httpslove-way-c8524-default-rtdb.firebaseio.com,
-  projectId love-way-c8524,
-  storageBucket love-way-c8524.firebasestorage.app,
-  messagingSenderId 986404248983,
-  appId 1986404248983webd5126a167243a8b160b8d2,
-  measurementId G-V3Q93LNSHW
+  apiKey: "AIzaSyBRm5MxskMdkFNXAlwdgPP_gDfbEcFP4SM",
+  authDomain: "love-way-c8524.firebaseapp.com",
+  databaseURL: "https://love-way-c8524-default-rtdb.firebaseio.com",
+  projectId: "love-way-c8524",
+  storageBucket: "love-way-c8524.firebasestorage.app",
+  messagingSenderId: "986404248983",
+  appId: "1:986404248983:web:d5126a167243a8b160b8d2",
+  measurementId: "G-V3Q93LNSHW"
 };
 
- Initialize Firebase
-const app = initializeApp(firebaseConfig);
-const analytics = getAnalytics(app);
-  };
+let db = null;
+let dbReady = false;
 
-  let db = null;
-  let dbReady = false;
-  try{
-    if(firebaseConfig.apiKey !== "YOUR_API_KEY"){
-      firebase.initializeApp(firebaseConfig);
-      db = firebase.database();
-      dbReady = true;
-    }
-  }catch(e){ console.error('firebase init failed', e); dbReady = false; }
-  // ====== КОНЕЦ НАСТРОЙКИ ======
+try {
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.database();
+  dbReady = true;
+} catch (e) {
+  console.error("firebase init failed", e);
+  dbReady = false;
+}
+
+// ====== КОНЕЦ НАСТРОЙКИ ======
+
+let events = [];
+let pendingPhotoData = null;
 
   let events = []; // {id,title,date,desc,photo,color,author,x,y}
   let pendingPhotoData = null;
