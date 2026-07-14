@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Вселенная отношений</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Manrope:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<style>
+  :root{
+    --bg-0:#05040f;
+    --bg-1:#0c0a24;
+    --bg-2:#141034;
+    --star-gold:#f4c77b;
+    --star-rose:#e6a3c4;
+    --star-blue:#9fc8f0;
+    --ink:#efeae3;
+    --ink-dim:#a7a2c0;
+    --line:rgba(244,199,123,0.35);
+    --glass:rgba(20,16,52,0.55);
+    --glass-border:rgba(244,199,123,0.18);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{
+    margin:0; padding:0; width:100%; height:100%;
+    background: radial-gradient(ellipse at 30% 15%, var(--bg-2), var(--bg-1) 45%, var(--bg-0) 85%);
+    font-family:'Manrope', sans-serif;
+    color:var(--ink);
+    overflow:hidden;
+  }
+  .serif{ font-family:'Cormorant Garamond', serif; }
+
+  #app{ position:fixed; inset:0; }
+
+  /* ---------- nebula atmosphere ---------- */
+  .nebula{ position:fixed; border-radius:50%; filter:blur(70px); opacity:0.35; pointer-events:none; }
+  .n1{ width:520px; height:520px; top:-120px; left:-80px; background:radial-gradient(circle, #5b3e8f, transparent 70%); }
+  .n2{ width:480px; height:480px; bottom:-140px; right:-100px; background:radial-gradient(circle, #7a3e5a, transparent 70%); }
+  .n3{ width:380px; height:380px; top:40%; left:60%; background:radial-gradient(circle, #2f4b7a, transparent 70%); opacity:0.25;}
+
+  #bgstars{ position:fixed; inset:0; pointer-events:none; }
+  .bgstar{ position:absolute; background:#fff; border-radius:50%; animation:twinkle ease-in-out infinite; }
+  @keyframes twinkle{ 0%,100%{opacity:0.15;} 50%{opacity:1;} }
+
+  /* ---------- password gate ---------- */
+  #gate{
+    position:fixed; inset:0; z-index:50;
+    display:flex; align-items:center; justify-content:center;
+    flex-direction:column; text-align:center; padding:24px;
+  }
+  #gate .eyebrow{
+    letter-spacing:0.35em; text-transform:uppercase; font-size:11px;
+    color:var(--ink-dim); margin-bottom:18px; font-weight:500;
+  }
+  #gate h1{
+    font-size:clamp(32px,7vw,58px); font-weight:500; margin:0 0 10px;
+    background:linear-gradient(180deg,#fff, var(--star-gold));
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    letter-spacing:0.01em;
+  }
+  #gate p.sub{ color:var(--ink-dim); font-size:15px; margin:0 0 40px; max-width:340px; line-height:1.6;}
+  .pass-row{ display:flex; gap:10px; align-items:center; }
+  #passInput{
+    background:var(--glass); border:1px solid var(--glass-border); border-radius:14px;
+    padding:16px 20px; font-size:20px; letter-spacing:0.4em; color:var(--ink);
+    width:200px; text-align:center; font-family:'Manrope',sans-serif; outline:none;
+    backdrop-filter:blur(10px);
+  }
+  #passInput:focus{ border-color:var(--star-gold); }
+  .btn{
+    border:none; border-radius:14px; padding:16px 22px; font-size:15px; font-weight:600;
+    cursor:pointer; font-family:'Manrope',sans-serif; transition:transform .15s ease, filter .15s ease;
+  }
+  .btn:active{ transform:scale(0.96); }
+  .btn-gold{ background:linear-gradient(135deg,#f4c77b,#e2a35a); color:#1a1225; }
+  .btn-gold:hover{ filter:brightness(1.08); }
+  .btn-ghost{ background:transparent; border:1px solid var(--glass-border); color:var(--ink); }
+  #gateError{ color:#e88; font-size:13px; margin-top:14px; min-height:18px; }
+
+  /* ---------- sky ---------- */
+  #sky{ position:fixed; inset:0; display:none; }
+  #constellationSvg{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  #constellationSvg line{ stroke:var(--line); stroke-width:1; }
+
+  .memstar{
+    position:absolute; transform:translate(-50%,-50%); cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    width:34px; height:34px; z-index:5;
+  }
+  .memstar .dot{
+    width:8px; height:8px; border-radius:50%;
+    background:radial-gradient(circle, #fff, var(--c,var(--star-gold)));
+    box-shadow:0 0 8px 2px var(--c,var(--star-gold)), 0 0 22px 6px color-mix(in srgb, var(--c,var(--star-gold)) 55%, transparent);
+    animation:pulse 3.4s ease-in-out infinite;
+  }
+  @keyframes pulse{ 0%,100%{ transform:scale(1); } 50%{ transform:scale(1.35); } }
+  .memstar .label{
+    position:absolute; top:16px; white-space:nowrap; font-size:11px; color:var(--ink-dim);
+    opacity:0; transition:opacity .2s ease; pointer-events:none; font-weight:500;
+  }
+  .memstar:hover .label{ opacity:1; }
+  .memstar:hover .dot{ animation-play-state:paused; transform:scale(1.5); }
+
+  /* ---------- top chrome ---------- */
+  #topbar{
+    position:fixed; top:0; left:0; right:0; z-index:20;
+    display:flex; justify-content:space-between; align-items:center;
+    padding:22px 26px; pointer-events:none;
+  }
+  #topbar .title{ font-family:'Cormorant Garamond',serif; font-size:20px; letter-spacing:0.06em; color:var(--ink); opacity:0.9; pointer-events:auto;}
+  #topbar .count{ font-size:11px; color:var(--ink-dim); letter-spacing:0.1em; text-transform:uppercase; }
+
+  #addBtn{
+    position:fixed; bottom:28px; right:28px; z-index:20;
+    width:60px; height:60px; border-radius:50%;
+    background:linear-gradient(135deg,#f4c77b,#e2a35a);
+    color:#1a1225; font-size:28px; line-height:1; border:none; cursor:pointer;
+    box-shadow:0 6px 24px rgba(244,199,123,0.35);
+    display:flex; align-items:center; justify-content:center;
+    transition:transform .18s ease;
+  }
+  #addBtn:active{ transform:scale(0.92) rotate(90deg); }
+
+  #emptyHint{
+    position:fixed; inset:0; display:none; align-items:center; justify-content:center;
+    flex-direction:column; text-align:center; pointer-events:none; z-index:3; padding:20px;
+  }
+  #emptyHint h2{ font-family:'Cormorant Garamond',serif; font-size:28px; font-weight:500; color:var(--ink); margin:0 0 8px;}
+  #emptyHint p{ color:var(--ink-dim); font-size:14px; max-width:280px; margin:0; line-height:1.6;}
+
+  /* ---------- modals ---------- */
+  .overlay{
+    position:fixed; inset:0; z-index:40; display:none;
+    align-items:flex-end; justify-content:center;
+    background:rgba(3,2,12,0.68); backdrop-filter:blur(6px);
+  }
+  @media(min-width:640px){ .overlay{ align-items:center; } }
+  .sheet{
+    width:100%; max-width:460px; max-height:88vh; overflow-y:auto;
+    background:linear-gradient(180deg, var(--bg-2), var(--bg-1));
+    border:1px solid var(--glass-border);
+    border-radius:24px 24px 0 0;
+    padding:26px 24px 32px;
+    animation:slideUp .25s ease;
+  }
+  @media(min-width:640px){ .sheet{ border-radius:24px; margin:20px; } }
+  @keyframes slideUp{ from{ transform:translateY(30px); opacity:0;} to{ transform:translateY(0); opacity:1;} }
+
+  .sheet .close{
+    display:flex; justify-content:flex-end; margin-bottom:4px;
+  }
+  .sheet .close button{
+    background:none; border:none; color:var(--ink-dim); font-size:22px; cursor:pointer; padding:4px 8px;
+  }
+
+  .sheet .eyebrow{ font-size:11px; letter-spacing:0.18em; text-transform:uppercase; color:var(--star-gold); margin-bottom:6px; font-weight:600;}
+  .sheet h2{ font-family:'Cormorant Garamond',serif; font-weight:600; font-size:30px; margin:0 0 4px; line-height:1.15;}
+  .sheet .date{ color:var(--ink-dim); font-size:13px; margin-bottom:16px; }
+  .sheet .photo{ width:100%; border-radius:14px; margin-bottom:16px; display:block; max-height:340px; object-fit:cover; }
+  .sheet .desc{ font-size:15px; line-height:1.7; color:#e6e2f0; white-space:pre-wrap; }
+  .sheet .author{ margin-top:18px; font-size:12px; color:var(--ink-dim); font-style:italic; }
+
+  /* form */
+  .field{ margin-bottom:16px; }
+  .field label{ display:block; font-size:12px; color:var(--ink-dim); margin-bottom:6px; letter-spacing:0.03em; }
+  .field input[type=text], .field input[type=date], .field textarea{
+    width:100%; background:rgba(255,255,255,0.05); border:1px solid var(--glass-border);
+    border-radius:12px; padding:12px 14px; color:var(--ink); font-family:'Manrope',sans-serif;
+    font-size:15px; outline:none;
+  }
+  .field textarea{ resize:vertical; min-height:80px; line-height:1.5; }
+  .field input:focus, .field textarea:focus{ border-color:var(--star-gold); }
+  .field input[type=file]{ font-size:13px; color:var(--ink-dim); }
+
+  .colorpick{ display:flex; gap:10px; margin-top:4px; }
+  .colorpick span{ width:26px; height:26px; border-radius:50%; cursor:pointer; border:2px solid transparent; display:inline-block;}
+  .colorpick span.sel{ border-color:#fff; }
+
+  .imgPreviewWrap{ position:relative; margin-bottom:10px; }
+  .imgPreviewWrap img{ width:100%; border-radius:12px; max-height:220px; object-fit:cover; display:block;}
+  .imgPreviewWrap button{
+    position:absolute; top:8px; right:8px; background:rgba(0,0,0,0.6); color:#fff; border:none;
+    border-radius:8px; padding:4px 9px; font-size:12px; cursor:pointer;
+  }
+
+  .form-actions{ display:flex; gap:10px; margin-top:6px; }
+  .form-actions .btn{ flex:1; }
+  .formError{ color:#e88; font-size:13px; margin:-4px 0 12px; }
+
+  .toast{
+    position:fixed; bottom:28px; left:50%; transform:translateX(-50%) translateY(20px);
+    background:var(--glass); border:1px solid var(--glass-border); backdrop-filter:blur(10px);
+    padding:12px 20px; border-radius:14px; font-size:13px; color:var(--ink);
+    z-index:60; opacity:0; transition:all .25s ease; pointer-events:none;
+  }
+  .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+  .spinner{
+    width:22px; height:22px; border-radius:50%; border:2px solid rgba(244,199,123,0.25);
+    border-top-color:var(--star-gold); animation:spin 0.8s linear infinite; margin:0 auto;
+  }
+  @keyframes spin{ to{ transform:rotate(360deg);} }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div class="nebula n1"></div>
+  <div class="nebula n2"></div>
+  <div class="nebula n3"></div>
+  <div id="bgstars"></div>
+
+  <!-- PASSWORD GATE -->
+  <div id="gate">
+    <div class="eyebrow">Личное пространство двоих</div>
+    <h1 class="serif">Вселенная отношений</h1>
+    <p class="sub">Каждая звезда — воспоминание. Введите пароль, чтобы войти в это небо.</p>
+    <div class="pass-row">
+      <input id="passInput" type="password" inputmode="numeric" maxlength="10" placeholder="••••••" autocomplete="off">
+      <button class="btn btn-gold" id="enterBtn">Войти</button>
+    </div>
+    <div id="gateError"></div>
+  </div>
+
+  <!-- SKY -->
+  <div id="sky">
+    <svg id="constellationSvg"></svg>
+    <div id="starsLayer"></div>
+    <div id="emptyHint">
+      <h2 class="serif">Здесь пока темно</h2>
+      <p>Добавьте первое воспоминание — и на небе загорится звезда.</p>
+    </div>
+  </div>
+
+  <div id="topbar">
+    <div class="title serif">Вселенная отношений</div>
+    <div class="count" id="countLabel"></div>
+  </div>
+
+  <button id="addBtn" title="Добавить воспоминание">+</button>
+</div>
+
+<!-- VIEW MEMORY MODAL -->
+<div class="overlay" id="viewOverlay">
+  <div class="sheet">
+    <div class="close"><button id="viewClose">✕</button></div>
+    <div class="eyebrow" id="viewEyebrow">Воспоминание</div>
+    <h2 class="serif" id="viewTitle"></h2>
+    <div class="date" id="viewDate"></div>
+    <img class="photo" id="viewPhoto" style="display:none;">
+    <div class="desc" id="viewDesc"></div>
+  </div>
+</div>
+
+<!-- ADD MEMORY MODAL -->
+<div class="overlay" id="addOverlay">
+  <div class="sheet">
+    <div class="close"><button id="addClose">✕</button></div>
+    <div class="eyebrow">Новая звезда</div>
+    <h2 class="serif" style="margin-bottom:18px;">Добавить воспоминание</h2>
+
+    <div class="field">
+      <label>Название события</label>
+      <input type="text" id="fTitle" placeholder="Например: первое свидание" maxlength="80">
+    </div>
+    <div class="field">
+      <label>Дата</label>
+      <input type="date" id="fDate">
+    </div>
+    <div class="field">
+      <label>Описание</label>
+      <textarea id="fDesc" placeholder="Расскажите об этом моменте..." maxlength="1200"></textarea>
+    </div>
+    <div class="field">
+      <label>Фотография (необязательно)</label>
+      <div id="imgPreviewWrap" style="display:none;" class="imgPreviewWrap">
+        <img id="fPhotoPreview">
+        <button id="removePhoto" type="button">Убрать</button>
+      </div>
+      <input type="file" id="fPhoto" accept="image/*">
+    </div>
+    <div class="field">
+      <label>Цвет звезды</label>
+      <div class="colorpick" id="colorPick">
+        <span style="background:#f4c77b" data-c="#f4c77b" class="sel"></span>
+        <span style="background:#e6a3c4" data-c="#e6a3c4"></span>
+        <span style="background:#9fc8f0" data-c="#9fc8f0"></span>
+        <span style="background:#b7f0c0" data-c="#b7f0c0"></span>
+        <span style="background:#d9b8f5" data-c="#d9b8f5"></span>
+      </div>
+    </div>
+    <div class="field">
+      <label>Ваше имя (необязательно)</label>
+      <input type="text" id="fAuthor" placeholder="Кто добавляет" maxlength="30">
+    </div>
+
+    <div class="formError" id="formError"></div>
+    <div class="form-actions">
+      <button class="btn btn-ghost" id="cancelAdd">Отмена</button>
+      <button class="btn btn-gold" id="submitAdd">Зажечь звезду</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  const PASSWORD = "121024";
+
+  // ====== НАСТРОЙКА БАЗЫ ДАННЫХ (firebase) ======
+  // 1. Зайдите на https://console.firebase.google.com
+  // 2. Создайте проект -> Build -> Realtime Database -> Create Database (test mode)
+  // 3. В Правилах (Rules) поставьте: {"rules": {".read": true, ".write": true}}
+  // 4. Project settings -> шестерёнка -> General -> "Your apps" -> </> Web -> зарегистрируйте
+  // 5. Скопируйте объект firebaseConfig и вставьте его СЮДА вместо примера ниже
+  const firebaseConfig =  Import the functions you need from the SDKs you need
+import { initializeApp } from firebaseapp;
+import { getAnalytics } from firebaseanalytics;
+ TODO Add SDKs for Firebase products that you want to use
+ httpsfirebase.google.comdocswebsetup#available-libraries
+
+ Your web app's Firebase configuration
+ For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey AIzaSyBRm5MxskMdkFNXAlwdgPP_gDfbEcFP4SM,
+  authDomain love-way-c8524.firebaseapp.com,
+  databaseURL httpslove-way-c8524-default-rtdb.firebaseio.com,
+  projectId love-way-c8524,
+  storageBucket love-way-c8524.firebasestorage.app,
+  messagingSenderId 986404248983,
+  appId 1986404248983webd5126a167243a8b160b8d2,
+  measurementId G-V3Q93LNSHW
+};
+
+ Initialize Firebase
+const app = initializeApp(firebaseConfig);
+const analytics = getAnalytics(app);
+  };
+
+  let db = null;
+  let dbReady = false;
+  try{
+    if(firebaseConfig.apiKey !== "YOUR_API_KEY"){
+      firebase.initializeApp(firebaseConfig);
+      db = firebase.database();
+      dbReady = true;
+    }
+  }catch(e){ console.error('firebase init failed', e); dbReady = false; }
+  // ====== КОНЕЦ НАСТРОЙКИ ======
+
+  let events = []; // {id,title,date,desc,photo,color,author,x,y}
+  let pendingPhotoData = null;
+
+  // ---------- background twinkling stars ----------
+  function buildBgStars(){
+    const layer = document.getElementById('bgstars');
+    const n = window.innerWidth < 640 ? 90 : 160;
+    let frag = document.createDocumentFragment();
+    for(let i=0;i<n;i++){
+      const s = document.createElement('div');
+      s.className = 'bgstar';
+      const size = Math.random()*2 + 0.6;
+      s.style.width = size+'px';
+      s.style.height = size+'px';
+      s.style.top = (Math.random()*100)+'%';
+      s.style.left = (Math.random()*100)+'%';
+      s.style.animationDuration = (2 + Math.random()*4)+'s';
+      s.style.animationDelay = (Math.random()*4)+'s';
+      frag.appendChild(s);
+    }
+    layer.appendChild(frag);
+  }
+  buildBgStars();
+
+  // ---------- toast ----------
+  let toastTimer;
+  function toast(msg){
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=>t.classList.remove('show'), 2600);
+  }
+
+  // ---------- gate ----------
+  const gate = document.getElementById('gate');
+  const sky = document.getElementById('sky');
+  const passInput = document.getElementById('passInput');
+  const gateError = document.getElementById('gateError');
+
+  function tryEnter(){
+    if(passInput.value.trim() === PASSWORD){
+      gate.style.display = 'none';
+      sky.style.display = 'block';
+      document.getElementById('addBtn').style.display = 'flex';
+      document.getElementById('topbar').style.display = 'flex';
+      loadEvents();
+    } else {
+      gateError.textContent = 'Неверный пароль. Попробуйте ещё раз.';
+      passInput.style.borderColor = '#e88';
+      setTimeout(()=>{ passInput.style.borderColor=''; }, 900);
+    }
+  }
+  document.getElementById('enterBtn').addEventListener('click', tryEnter);
+  passInput.addEventListener('keydown', e=>{ if(e.key==='Enter') tryEnter(); });
+
+  // ---------- storage helpers ----------
+  async function loadEvents(){
+    document.getElementById('countLabel').textContent = 'загрузка неба…';
+    if(!dbReady){
+      toast('База данных не настроена — впишите свои ключи Firebase в код (см. комментарий в начале файла).');
+      document.getElementById('countLabel').textContent = '';
+      renderSky();
+      return;
+    }
+    try{
+      const snap = await db.ref('events').once('value');
+      const val = snap.val() || {};
+      events = Object.keys(val).map(k => ({ id: k, ...val[k] }));
+      renderSky();
+      db.ref('events').on('value', snap2=>{
+        const v = snap2.val() || {};
+        events = Object.keys(v).map(k => ({ id: k, ...v[k] }));
+        renderSky();
+      });
+    }catch(e){
+      console.error('load error', e);
+      toast('Не удалось загрузить звёзды. Проверьте интернет-соединение.');
+      document.getElementById('countLabel').textContent = '';
+    }
+  }
+
+  function seededPos(id){
+    // deterministic-ish scatter avoiding edges/UI zones
+    let hash = 0;
+    for(let i=0;i<id.length;i++){ hash = (hash*31 + id.charCodeAt(i)) >>> 0; }
+    const rx = (hash % 1000)/1000;
+    const ry = ((Math.floor(hash/1000)) % 1000)/1000;
+    const x = 10 + rx*80;
+    const y = 14 + ry*66;
+    return {x,y};
+  }
+
+  function renderSky(){
+    const layer = document.getElementById('starsLayer');
+    layer.innerHTML = '';
+    const svg = document.getElementById('constellationSvg');
+    svg.innerHTML = '';
+    document.getElementById('countLabel').textContent = events.length
+      ? events.length + (events.length===1?' звезда':' звёзд') + ' на небе'
+      : '';
+    document.getElementById('emptyHint').style.display = events.length ? 'none' : 'flex';
+
+    events.forEach(ev=>{
+      if(!ev.x || !ev.y){
+        const p = seededPos(ev.id);
+        ev.x = p.x; ev.y = p.y;
+      }
+      const star = document.createElement('div');
+      star.className = 'memstar';
+      star.style.left = ev.x+'%';
+      star.style.top = ev.y+'%';
+      star.dataset.id = ev.id;
+      star.innerHTML = `<div class="dot" style="--c:${ev.color||'#f4c77b'}"></div><div class="label">${escapeHtml(ev.title)}</div>`;
+      star.addEventListener('click', ()=>openView(ev));
+      layer.appendChild(star);
+    });
+
+    // constellation lines in chronological order
+    const sorted = [...events].filter(e=>e.date).sort((a,b)=> a.date.localeCompare(b.date));
+    requestAnimationFrame(()=>drawLines(sorted));
+  }
+
+  function drawLines(sorted){
+    const svg = document.getElementById('constellationSvg');
+    svg.innerHTML = '';
+    const w = window.innerWidth, h = window.innerHeight;
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    for(let i=0;i<sorted.length-1;i++){
+      const a = sorted[i], b = sorted[i+1];
+      const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+      line.setAttribute('x1', (a.x/100*w));
+      line.setAttribute('y1', (a.y/100*h));
+      line.setAttribute('x2', (b.x/100*w));
+      line.setAttribute('y2', (b.y/100*h));
+      svg.appendChild(line);
+    }
+  }
+  window.addEventListener('resize', ()=>{
+    const sorted = [...events].filter(e=>e.date).sort((a,b)=> a.date.localeCompare(b.date));
+    drawLines(sorted);
+  });
+
+  function escapeHtml(str){
+    const d = document.createElement('div');
+    d.textContent = str||'';
+    return d.innerHTML;
+  }
+
+  // ---------- view modal ----------
+  const viewOverlay = document.getElementById('viewOverlay');
+  function openView(ev){
+    document.getElementById('viewEyebrow').textContent = ev.author ? 'Добавил(а) ' + ev.author : 'Воспоминание';
+    document.getElementById('viewTitle').textContent = ev.title;
+    document.getElementById('viewDate').textContent = ev.date ? formatDate(ev.date) : '';
+    const img = document.getElementById('viewPhoto');
+    if(ev.photo){ img.src = ev.photo; img.style.display='block'; } else { img.style.display='none'; }
+    document.getElementById('viewDesc').textContent = ev.desc || '';
+    viewOverlay.style.display = 'flex';
+  }
+  document.getElementById('viewClose').addEventListener('click', ()=> viewOverlay.style.display='none');
+  viewOverlay.addEventListener('click', e=>{ if(e.target===viewOverlay) viewOverlay.style.display='none'; });
+
+  function formatDate(iso){
+    try{
+      const d = new Date(iso+'T00:00:00');
+      return d.toLocaleDateString('ru-RU', {day:'numeric', month:'long', year:'numeric'});
+    }catch(e){ return iso; }
+  }
+
+  // ---------- add modal ----------
+  const addOverlay = document.getElementById('addOverlay');
+  const addBtn = document.getElementById('addBtn');
+  addBtn.addEventListener('click', ()=>{
+    resetForm();
+    addOverlay.style.display = 'flex';
+  });
+  document.getElementById('addClose').addEventListener('click', closeAdd);
+  document.getElementById('cancelAdd').addEventListener('click', closeAdd);
+  addOverlay.addEventListener('click', e=>{ if(e.target===addOverlay) closeAdd(); });
+  function closeAdd(){ addOverlay.style.display = 'none'; }
+
+  function resetForm(){
+    document.getElementById('fTitle').value = '';
+    document.getElementById('fDate').value = '';
+    document.getElementById('fDesc').value = '';
+    document.getElementById('fAuthor').value = '';
+    document.getElementById('formError').textContent = '';
+    document.getElementById('fPhoto').value = '';
+    pendingPhotoData = null;
+    document.getElementById('imgPreviewWrap').style.display = 'none';
+    document.querySelectorAll('#colorPick span').forEach(s=>s.classList.remove('sel'));
+    document.querySelector('#colorPick span').classList.add('sel');
+  }
+
+  document.getElementById('colorPick').addEventListener('click', e=>{
+    if(e.target.tagName==='SPAN'){
+      document.querySelectorAll('#colorPick span').forEach(s=>s.classList.remove('sel'));
+      e.target.classList.add('sel');
+    }
+  });
+
+  document.getElementById('removePhoto').addEventListener('click', ()=>{
+    pendingPhotoData = null;
+    document.getElementById('imgPreviewWrap').style.display = 'none';
+    document.getElementById('fPhoto').value = '';
+  });
+
+  document.getElementById('fPhoto').addEventListener('change', function(e){
+    const file = e.target.files[0];
+    if(!file) return;
+    if(!file.type.startsWith('image/')){ toast('Выберите файл изображения'); return; }
+    const reader = new FileReader();
+    reader.onload = function(ev){
+      const img = new Image();
+      img.onload = function(){
+        const maxW = 1000;
+        const scale = Math.min(1, maxW/img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width*scale;
+        canvas.height = img.height*scale;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img,0,0,canvas.width,canvas.height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+        pendingPhotoData = dataUrl;
+        const prev = document.getElementById('fPhotoPreview');
+        prev.src = dataUrl;
+        document.getElementById('imgPreviewWrap').style.display = 'block';
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  document.getElementById('submitAdd').addEventListener('click', async ()=>{
+    const title = document.getElementById('fTitle').value.trim();
+    const date = document.getElementById('fDate').value;
+    const desc = document.getElementById('fDesc').value.trim();
+    const author = document.getElementById('fAuthor').value.trim();
+    const color = document.querySelector('#colorPick span.sel').dataset.c;
+    const errEl = document.getElementById('formError');
+    errEl.textContent = '';
+
+    if(!title){ errEl.textContent = 'Дайте событию название.'; return; }
+
+    const pos = randomFreePosition();
+    const ev = { title, date, desc, author, color, photo: pendingPhotoData||null, x: pos.x, y: pos.y };
+
+    const submitBtn = document.getElementById('submitAdd');
+    const oldLabel = submitBtn.textContent;
+    submitBtn.textContent = 'Зажигаем…';
+    submitBtn.disabled = true;
+
+    try{
+      if(!dbReady){ throw new Error('no-db'); }
+      const newRef = db.ref('events').push();
+      await newRef.set(ev);
+      closeAdd();
+      toast('Новая звезда зажглась ✦');
+    }catch(e){
+      console.error(e);
+      if(e && e.message === 'no-db'){
+        errEl.textContent = 'База данных не настроена. Впишите ключи Firebase в код сайта.';
+      } else {
+        errEl.textContent = 'Не получилось сохранить. Проверьте интернет и попробуйте ещё раз.';
+      }
+    }finally{
+      submitBtn.textContent = oldLabel;
+      submitBtn.disabled = false;
+    }
+  });
+
+  function randomFreePosition(){
+    let x,y,ok,tries=0;
+    do{
+      x = 10 + Math.random()*80;
+      y = 14 + Math.random()*66;
+      ok = events.every(e=> Math.hypot((e.x||50)-x,(e.y||50)-y) > 9 );
+      tries++;
+    } while(!ok && tries<20);
+    return {x,y};
+  }
+
+})();
+</script>
+</body>
+</html>
