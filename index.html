@@ -328,18 +328,16 @@ const firebaseConfig = {
   measurementId: "G-V3Q93LNSHW"
 };
 
-let db = null;
-let dbReady = false;
-
-try {
-  firebase.initializeApp(firebaseConfig);
-  db = firebase.database();
-  dbReady = true;
-} catch (e) {
-  console.error("firebase init failed", e);
-  dbReady = false;
+let db=null;
+let dbReady=false;
+try{
+ firebase.initializeApp(firebaseConfig);
+ db=firebase.database();
+ dbReady=true;
+}catch(e){
+ console.error("firebase init failed",e);
+ dbReady=false;
 }
-
 // ====== КОНЕЦ НАСТРОЙКИ ======
 
 let events = [];
